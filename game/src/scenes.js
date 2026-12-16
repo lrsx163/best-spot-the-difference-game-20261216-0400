@@ -1,7 +1,9 @@
 // Six illustrated places. Each scene is a list of named objects in three
 // depth rows (sky, middle, front) so every difference is a semantic change
 // to a real object: it vanishes, appears, changes colour, moves, grows,
-// tilts, gains stripes or loses its shadow. No pixel noise, ever.
+// tilts, gains stripes or spots, flips mirror-wise or loses its shadow.
+// Objects are big and bold so a pair stays readable at contact-sheet size.
+// No pixel noise, ever.
 import { makeRng, rngRange, rngPick } from './rng.js';
 
 export const SCENE_W = 560;
@@ -9,48 +11,48 @@ export const SCENE_H = 520;
 
 export const THEMES = {
   harbor: {
-    skyTop: '#2b4a73', skyBottom: '#f2a65a', ground: '#1d5f6e', groundLine: '#e8f4f2',
-    silhouette: '#22364f',
+    skyTop: '#1f3a63', skyBottom: '#f59a4e', ground: '#14586b', groundLine: '#bfe8e2',
+    silhouette: '#1a2c47', accent: '#ffd166',
     sky: ['moon', 'cloud', 'bird', 'star', 'balloon'],
     middle: ['lighthouse', 'house', 'boat', 'house', 'boat'],
     front: ['lantern', 'crate', 'cat', 'barrel', 'lantern', 'flower'],
     colors: ['#e4572e', '#f2c14e', '#4ea5d9', '#e8e3d9', '#7fb069', '#ef6461'],
   },
   garden: {
-    skyTop: '#7ec8e3', skyBottom: '#eaf6d8', ground: '#5d9c59', groundLine: '#3e7040',
-    silhouette: '#4a7c59',
+    skyTop: '#4fb3dd', skyBottom: '#dff3c2', ground: '#4c8a45', groundLine: '#2f5c2e',
+    silhouette: '#3c6e47', accent: '#ef6461',
     sky: ['sun', 'cloud', 'bird', 'balloon', 'cloud'],
     middle: ['stall', 'tree', 'stall', 'house', 'tree'],
     front: ['flower', 'crate', 'cat', 'mushroom', 'flower', 'barrel'],
     colors: ['#e4572e', '#f2c14e', '#ef6461', '#9b5de5', '#f15bb5', '#00bbf9'],
   },
   kitchen: {
-    skyTop: '#f7d9b0', skyBottom: '#f3e5cf', ground: '#b08968', groundLine: '#7f5539',
-    silhouette: '#d9b48f',
+    skyTop: '#f0bd7e', skyBottom: '#f7e3c2', ground: '#9a6b45', groundLine: '#6b4226',
+    silhouette: '#c99a63', accent: '#bc4749',
     sky: ['window', 'clock', 'lamp', 'window', 'flag'],
     middle: ['shelf', 'stove', 'table', 'shelf', 'chair'],
     front: ['kettle', 'cat', 'crate', 'flower', 'mushroom', 'barrel'],
     colors: ['#bc4749', '#386641', '#f2cc8f', '#457b9d', '#e07a5f', '#81b29a'],
   },
   observatory: {
-    skyTop: '#101b3c', skyBottom: '#35507a', ground: '#2a3a5f', groundLine: '#8fb8dd',
-    silhouette: '#1a2745',
+    skyTop: '#0a1430', skyBottom: '#2c4a7d', ground: '#22345c', groundLine: '#9fc6ea',
+    silhouette: '#14223f', accent: '#ffd166',
     sky: ['moon', 'star', 'star', 'cloud', 'balloon'],
     middle: ['dome', 'pine', 'house', 'telescope', 'pine'],
     front: ['lantern', 'cat', 'crate', 'mushroom', 'flower', 'barrel'],
     colors: ['#ffd166', '#ef476f', '#06d6a0', '#e8e3d9', '#9b5de5', '#4ea5d9'],
   },
   desert: {
-    skyTop: '#f4a259', skyBottom: '#f7d08a', ground: '#e0aa6e', groundLine: '#bc7a3f',
-    silhouette: '#c97b4a',
+    skyTop: '#e87f3d', skyBottom: '#f9cf7d', ground: '#d99a55', groundLine: '#a05f28',
+    silhouette: '#b96a38', accent: '#bc4749',
     sky: ['sun', 'cloud', 'bird', 'balloon', 'star'],
     middle: ['tent', 'cactus', 'tent', 'camel', 'cactus'],
     front: ['crate', 'lantern', 'cat', 'barrel', 'flower', 'mushroom'],
     colors: ['#bc4749', '#386641', '#f2cc8f', '#457b9d', '#e07a5f', '#7fb069'],
   },
   snow: {
-    skyTop: '#5b7fa6', skyBottom: '#dbe9f4', ground: '#eef4f8', groundLine: '#b9d2e4',
-    silhouette: '#47617e',
+    skyTop: '#3a5f8c', skyBottom: '#c3d9ec', ground: '#dcebf5', groundLine: '#8fb4d4',
+    silhouette: '#33506f', accent: '#d64545',
     sky: ['moon', 'cloud', 'star', 'bird', 'balloon'],
     middle: ['house', 'pine', 'house', 'pine', 'house'],
     front: ['snowman', 'lantern', 'cat', 'crate', 'flower', 'barrel'],
@@ -59,9 +61,9 @@ export const THEMES = {
 };
 
 const ROWS = [
-  { key: 'sky', y: 78, size: 52, spread: 22 },
-  { key: 'middle', y: 262, size: 112, spread: 26 },
-  { key: 'front', y: 438, size: 84, spread: 24 },
+  { key: 'sky', y: 92, size: 66, spread: 16 },
+  { key: 'middle', y: 272, size: 128, spread: 18 },
+  { key: 'front', y: 442, size: 96, spread: 16 },
 ];
 
 // Deal one scene: the same seed always deals the same objects in the

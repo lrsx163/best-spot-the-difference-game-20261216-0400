@@ -1,7 +1,9 @@
 // Postcard Pairs: two near-identical illustrated postcards side by side.
-// Click either panel where they differ. Finds ring both panels, build a
-// streak multiplier and add time; misses cost five seconds and the streak.
-// Twelve campaign pairs, a 90-second Blitz and a daily-seed pair.
+// Click either panel where they differ. Finds stamp a green ring and a
+// tick on both panels, pop the score, build a streak multiplier (FEVER
+// from a 3-chain) and add time; misses cost five seconds and the streak.
+// Twelve campaign pairs, a 90-second Blitz and a daily-seed pair, with a
+// hint pulse and a twin zoom lens for the hard pairs.
 import { makeRng, seedFromText } from './rng.js';
 import { buildSceneObjects, SCENE_W, SCENE_H } from './scenes.js';
 import { generateDifferences, differenceAt } from './differences.js';
@@ -29,6 +31,7 @@ const game = {
   zoomOn: false, mouse: { x: 640, y: 380 },
   cursor: { panel: 'left', x: 280, y: 260, visible: false },
   flashes: [],             // {panel,x,y,until,good}
+  popups: [],              // floating score text {x,y,label,until}
   shakeUntil: 0,
   message: '',
   progress: loadProgress(),
@@ -58,6 +61,7 @@ function startPair(theme, name, diffCount, seconds, seed) {
   game.timeTotal = seconds;
   game.hintDiff = null;
   game.flashes = [];
+  game.popups = [];
 }
 
 function startLevel(index) {
@@ -119,6 +123,10 @@ function markAt(panel, x, y) {
     game.score += 100 * multiplier();
     game.timeLeft = Math.min(game.timeTotal, game.timeLeft + 3);
     game.message = `${diff.trick}! +${100 * multiplier()} · +3s`;
+    const popX = (panel === 'left' ? LEFT_X + diff.leftX : RIGHT_X + diff.rightX);
+    const popY = PANEL_Y + (panel === 'left' ? diff.leftY : diff.rightY);
+    game.popups.push({ x: popX, y: popY - diff.radius - 14,
+      label: `+${100 * multiplier()}`, until: now + 1400 });
     if (game.hintDiff === diff) game.hintDiff = null;
     playFindChime(game.streak);
     if (foundCount() === game.differences.length) {
@@ -172,19 +180,31 @@ function button(x, y, w, h, label, action, fill = '#f2c14e', color = '#22364f') 
   ctx.fillStyle = fill;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(24,32,44,0.6)'; ctx.stroke();
-  text(label, x + w / 2, y + h / 2 + 1, Math.min(30, h * 0.44), color, 'center');
+  text(label, x + w / 2, y + h / 2 + 1, Math.min(27, h * 0.42), color, 'center', 900);
   game.buttons.push({ x, y, w, h, action });
 }
 
-function drawRing(cx, cy, radius, now, foundAt) {
+// A found difference: thick green ring with a white edge and a green
+// tick badge, stamped identically on both postcards.
+function drawFoundRing(cx, cy, radius, now, foundAt) {
   const pop = Math.min(1, (now - foundAt) / 260);
   const r = radius * (0.55 + 0.45 * pop) + Math.sin(pop * Math.PI) * 8;
-  ctx.strokeStyle = '#ffd166';
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = 15;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#12b76a';
   ctx.lineWidth = 9;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = '#e4572e';
-  ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.arc(cx, cy, r + 7, 0, Math.PI * 2); ctx.stroke();
+  const bx = cx + r * 0.72, by = cy - r * 0.72;
+  ctx.fillStyle = '#12b76a';
+  ctx.beginPath(); ctx.arc(bx, by, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(bx - 8, by + 1);
+  ctx.lineTo(bx - 2, by + 7);
+  ctx.lineTo(bx + 9, by - 7);
+  ctx.stroke();
 }
 
 function drawZoomLens(panelX, objects, sceneX, sceneY) {
@@ -213,18 +233,8 @@ function drawPlayfield(now) {
   drawScenePanel(ctx, game.theme, game.right, RIGHT_X, PANEL_Y);
   for (const d of game.differences) {
     if (!d.found) continue;
-    drawRing(LEFT_X + d.leftX, PANEL_Y + d.leftY, d.radius * 0.82, now, d.foundAt);
-    drawRing(RIGHT_X + d.rightX, PANEL_Y + d.rightY, d.radius * 0.82, now, d.foundAt);
-  }
-  if (game.hintDiff && now < game.hintUntil) {
-    const pulse = 34 + Math.sin(now / 160) * 14;
-    for (const [px, dx, dy] of [[LEFT_X, game.hintDiff.leftX, game.hintDiff.leftY],
-                                [RIGHT_X, game.hintDiff.rightX, game.hintDiff.rightY]]) {
-      ctx.strokeStyle = '#06d6a0'; ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.arc(px + dx, PANEL_Y + dy, pulse, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(6,214,160,0.45)'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(px + dx, PANEL_Y + dy, pulse + 18, 0, Math.PI * 2); ctx.stroke();
-    }
+    drawFoundRing(LEFT_X + d.leftX, PANEL_Y + d.leftY, d.radius * 0.82, now, d.foundAt);
+    drawFoundRing(RIGHT_X + d.rightX, PANEL_Y + d.rightY, d.radius * 0.82, now, d.foundAt);
   }
   for (const f of game.flashes) {
     if (now > f.until) continue;
@@ -247,6 +257,29 @@ function drawPlayfield(now) {
       drawZoomLens(RIGHT_X, game.right, sx, sy);
     }
   }
+  // Hint pulse drawn last so it stays visible over the zoom lens.
+  if (game.hintDiff && now < game.hintUntil) {
+    const pulse = game.hintDiff.radius + 34 + Math.sin(now / 160) * 12;
+    for (const [px, dx, dy] of [[LEFT_X, game.hintDiff.leftX, game.hintDiff.leftY],
+                                [RIGHT_X, game.hintDiff.rightX, game.hintDiff.rightY]]) {
+      ctx.strokeStyle = '#06d6a0'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(px + dx, PANEL_Y + dy, pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(6,214,160,0.5)'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(px + dx, PANEL_Y + dy, pulse + 20, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  for (const p of game.popups) {
+    if (now > p.until) continue;
+    const rise = (1400 - (p.until - now)) / 1400;
+    ctx.font = '900 40px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 8; ctx.strokeStyle = '#14202e';
+    const px = Math.max(92, Math.min(1188, p.x));
+    const py = Math.max(152, p.y - rise * 30);
+    ctx.strokeText(p.label, px, py);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText(p.label, px, py);
+  }
   if (game.cursor.visible && game.screen === 'playing') {
     const px = (game.cursor.panel === 'left' ? LEFT_X : RIGHT_X) + game.cursor.x;
     const py = PANEL_Y + game.cursor.y;
@@ -264,72 +297,102 @@ function drawPlayfield(now) {
 
 function drawHud() {
   const left = game.differences.length - foundCount();
-  text(game.levelName.toUpperCase(), 44, 34, 30, '#f4ead5');
-  text(`LEFT ${left}`, 640, 38, 54, '#ffd166', 'center');
-  text(`SCORE ${game.score}`, 1236, 30, 30, '#f4ead5', 'right');
-  const streakLabel = game.streak >= 3 ? `STREAK ×${multiplier()} FEVER` : `STREAK ×${multiplier()}`;
-  text(streakLabel, 1236, 68, 26, game.streak >= 3 ? '#ef6461' : '#8fb8dd', 'right');
+  const hudName = game.levelName.toUpperCase();
+  text(hudName, 44, 32, hudName.length > 24 ? 26 : 32, '#f4ead5');
+  text(`FOUND ${foundCount()}/${game.differences.length}`, 44, 68, 24, '#7fe3b1');
+  // Remaining counter in a bold pill, with one progress pip per find.
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath(); ctx.roundRect(512, 6, 256, 62, 31); ctx.fill();
+  ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(24,32,44,0.65)'; ctx.stroke();
+  text(`LEFT ${left}`, 640, 38, 48, '#22364f', 'center', 900);
+  game.differences.forEach((d, i) => {
+    const px = 640 + (i - (game.differences.length - 1) / 2) * 30;
+    ctx.fillStyle = d.found ? '#12b76a' : 'rgba(255,255,255,0.28)';
+    ctx.beginPath(); ctx.arc(px, 84, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
+  });
+  text(`SCORE ${game.score}`, 1236, 30, 34, '#f4ead5', 'right', 900);
+  const fever = game.streak >= 3;
+  const streakLabel = fever ? `STREAK ×${multiplier()} FEVER` : `STREAK ×${multiplier()}`;
+  if (fever) {
+    ctx.fillStyle = '#ef6461';
+    ctx.beginPath(); ctx.roundRect(954, 50, 282, 40, 20); ctx.fill();
+    text(streakLabel, 1095, 71, 27, '#ffffff', 'center', 900);
+  } else {
+    text(streakLabel, 1236, 68, 26, '#8fb8dd', 'right');
+  }
   // Timer bar: green to red as the postcard clock runs out.
   const frac = Math.max(0, Math.min(1, game.timeLeft / game.timeTotal));
   ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  ctx.beginPath(); ctx.roundRect(44, 84, 1192, 18, 9); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(44, 100, 1192, 14, 7); ctx.fill();
   ctx.fillStyle = frac > 0.35 ? '#06d6a0' : frac > 0.15 ? '#f2c14e' : '#ef6461';
   if (frac > 0.005) {
-    ctx.beginPath(); ctx.roundRect(44, 84, 1192 * frac, 18, 9); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(44, 100, 1192 * frac, 14, 7); ctx.fill();
   }
   const secs = Math.ceil(game.timeLeft);
-  ctx.font = '800 22px system-ui, sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 5; ctx.strokeStyle = '#14202e';
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  ctx.strokeText(clock, 640, 93);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(clock, 640, 93);
+  text(clock, 852, 38, 36, frac > 0.15 ? '#ffffff' : '#ef6461', 'left', 900);
 }
 
 function drawBottomStrip() {
-  // Postmark stamps: one stamped circle per trick found this pair.
+  // Postmark stamps: one big readable pill per trick found this pair.
   const found = game.differences.filter((d) => d.found);
-  text('POSTMARKS', 44, 668, 20, '#8fb8dd');
-  found.slice(0, 8).forEach((d, i) => {
-    const cx = 86 + i * 92, cy = 724;
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(cx, cy, 40, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,209,102,0.5)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.stroke();
-    text(d.trick, cx, cy, d.trick.length > 7 ? 11 : 14, '#ffd166', 'center');
-  });
-  if (!found.length) text('find a difference to stamp it here', 300, 724, 22, '#5f7d9c', 'center', 600);
-  text(game.message, 44, 782, 21, '#cfe3f5', 'left', 600);
-  button(836, 664, 150, 58, `HINT ×${game.hintsLeft}`, () => useHint(), '#06d6a0');
-  button(1000, 664, 112, 58, game.zoomOn ? 'ZOOM ON' : 'ZOOM', () => { game.zoomOn = !game.zoomOn; playClick(); },
+  text('POSTMARKS', 44, 662, 22, '#8fb8dd', 'left', 900);
+  let stampX = 44;
+  for (const d of found.slice(0, 6)) {
+    const w = 26 + d.trick.length * 12;
+    if (stampX + w > 806) break;
+    ctx.fillStyle = 'rgba(255,209,102,0.14)';
+    ctx.beginPath(); ctx.roundRect(stampX, 684, w, 48, 24); ctx.fill();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5; ctx.stroke();
+    text(`✓ ${d.trick}`, stampX + w / 2, 709, 19, '#ffd166', 'center', 900);
+    stampX += w + 10;
+  }
+  if (!found.length) {
+    text('find a difference to stamp its postmark here', 44, 708, 24, '#5f7d9c', 'left', 600);
+  }
+  text(game.message, 44, 766, 27, '#ffffff', 'left', 800);
+  button(816, 664, 142, 64, `HINT ×${game.hintsLeft}`, () => useHint(), '#06d6a0');
+  button(968, 664, 150, 64, game.zoomOn ? 'ZOOM ON' : 'ZOOM', () => { game.zoomOn = !game.zoomOn; playClick(); },
     game.zoomOn ? '#ffd166' : '#8fb8dd');
-  button(1126, 664, 110, 58, 'PAUSE', () => { if (game.screen === 'playing') game.screen = 'paused'; }, '#e8e3d9');
+  button(1128, 664, 108, 64, 'PAUSE', () => { if (game.screen === 'playing') game.screen = 'paused'; }, '#e8e3d9');
 }
 
+const THEME_STRIPES = {
+  harbor: '#f59a4e', garden: '#5d9c59', kitchen: '#bc4749',
+  observatory: '#35507a', desert: '#e87f3d', snow: '#5b7fa6',
+};
+
 function drawMap() {
-  text('POSTCARD PAIRS', 640, 74, 76, '#ffd166', 'center');
-  text('Two postcards. Spot every difference. Stamp every trick.', 640, 132, 30, '#cfe3f5', 'center', 600);
+  text('POSTCARD PAIRS', 640, 68, 80, '#ffd166', 'center', 900);
+  text('Two postcards. Spot every difference. Stamp every trick.', 640, 126, 31, '#cfe3f5', 'center', 700);
   LEVELS.forEach((level, i) => {
     const col = i % 4, row = Math.floor(i / 4);
-    const x = 84 + col * 292, y = 176 + row * 132, w = 264, h = 112;
+    const x = 84 + col * 292, y = 168 + row * 128, w = 264, h = 110;
     const locked = i + 1 > game.progress.unlocked && !params.get('shot');
     ctx.fillStyle = locked ? '#2a3a4f' : '#f4ead5';
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.fill();
-    text(`${i + 1}`, x + 40, y + 40, 44, locked ? '#5f7d9c' : '#e4572e', 'center');
-    text(level.name.replace(/ II$/, ''), x + 78, y + 34, 24, locked ? '#5f7d9c' : '#22364f');
-    text(`${level.differences} differences`, x + 78, y + 68, 21, locked ? '#5f7d9c' : '#5f7d9c', 'left', 600);
+    ctx.fillStyle = locked ? '#3a4c63' : THEME_STRIPES[level.theme];
+    ctx.beginPath(); ctx.roundRect(x, y, w, 16, 8); ctx.fill();
+    ctx.fillRect(x, y + 8, w, 8);
+    text(`${i + 1}`, x + 38, y + 58, 46, locked ? '#5f7d9c' : '#e4572e', 'center', 900);
+    const shortName = level.name.replace(/ II$/, ' 2');
+    text(shortName, x + 74, y + 46, shortName.length > 14 ? 20 : 23,
+      locked ? '#5f7d9c' : '#22364f', 'left', 800);
+    text(`${level.differences} TO SPOT`, x + 74, y + 78, 21, '#5f7d9c', 'left', 800);
     const stars = game.progress.stars[i] || 0;
-    text('★'.repeat(stars) + '☆'.repeat(3 - stars), x + w - 18, y + h - 24, 28,
+    text('★'.repeat(stars) + '☆'.repeat(3 - stars), x + w - 16, y + 80, 27,
       stars ? '#f2a007' : '#b9c6d4', 'right');
     if (!locked) game.buttons.push({ x, y, w, h, action: () => { playClick(); startLevel(i); } });
   });
-  button(240, 600, 240, 72, 'BLITZ 90s', () => startBlitz(), '#ef6461', '#ffffff');
-  button(520, 600, 240, 72, 'DAILY PAIR', () => startDaily(), '#06d6a0');
-  button(800, 600, 240, 72, 'HOW TO PLAY', () => { game.screen = 'how'; }, '#8fb8dd');
+  button(240, 578, 240, 74, 'BLITZ 90s', () => startBlitz(), '#ef6461', '#ffffff');
+  button(520, 578, 240, 74, 'DAILY PAIR', () => startDaily(), '#06d6a0');
+  button(800, 578, 240, 74, 'HOW TO PLAY', () => { game.screen = 'how'; }, '#8fb8dd');
   const totalStars = Object.values(game.progress.stars).reduce((a, b) => a + b, 0);
-  text(`Campaign stars ${totalStars} / 36 · click either postcard to mark a difference`,
-    640, 724, 26, '#8fb8dd', 'center', 600);
+  text(`12 PAIRS · STARS ${totalStars}/36 · HINT PULSE · TWIN ZOOM LENS`,
+    640, 706, 29, '#8fb8dd', 'center', 800);
+  text('Click either postcard where they differ — green rings stamp both sides.',
+    640, 750, 25, '#cfe3f5', 'center', 600);
 }
 
 function drawOverlay(title, lines, buttons) {
@@ -337,9 +400,10 @@ function drawOverlay(title, lines, buttons) {
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#f4ead5';
   ctx.beginPath(); ctx.roundRect(340, 150, 600, 500, 28); ctx.fill();
-  text(title, 640, 226, 58, '#22364f', 'center');
+  text(title, 640, 222, 58, '#22364f', 'center');
+  const step = lines.length > 5 ? 44 : 52;
   lines.forEach((line, i) => {
-    text(line.text, 640, 300 + i * 52, line.size || 32, line.color || '#3c5875', 'center', line.weight || 700);
+    text(line.text, 640, 292 + i * step, line.size || 32, line.color || '#3c5875', 'center', line.weight || 700);
   });
   buttons.forEach((b, i) => {
     button(440 + i * 220, 548, 200, 68, b.label, b.action, b.fill || '#f2c14e');
@@ -349,11 +413,11 @@ function drawOverlay(title, lines, buttons) {
 function drawHow() {
   drawOverlay('HOW TO PLAY', [
     { text: 'Click either postcard where they differ.', size: 30 },
-    { text: 'Finds ring BOTH panels · +3 seconds', size: 30 },
+    { text: 'Vanished, flipped, spotted, recolored…', size: 30 },
+    { text: 'Finds ring BOTH panels green · +3 seconds', size: 30 },
     { text: 'Misses cost 5 seconds and your streak.', size: 30 },
     { text: 'Streaks raise your score multiplier to ×5.', size: 30 },
-    { text: 'HINT pulses one difference (−150).', size: 30 },
-    { text: 'ZOOM lens magnifies both panels at once.', size: 30 },
+    { text: 'HINT pulses one (−150) · ZOOM magnifies both.', size: 29 },
     { text: 'Keys: arrows + Enter mark · Tab swaps panel', size: 27 },
   ], [{ label: 'BACK', action: () => { game.screen = 'map'; } }]);
 }
@@ -365,8 +429,10 @@ function drawComplete() {
   drawOverlay(campaignDone ? 'ATLAS COMPLETE!' : 'PAIR COMPLETE!', [
     { text: '★'.repeat(game.resultStars) + '☆'.repeat(3 - game.resultStars), size: 84, color: '#f2a007' },
     { text: `SCORE ${game.score}`, size: 44, color: '#22364f' },
-    { text: `${foundCount()} found · ${accuracy}% accuracy · best streak ${game.bestStreak}`, size: 29 },
-    { text: `${Math.ceil(game.timeLeft)}s left · ${game.mistakes} misses · ${game.hintsUsed} hints`, size: 29 },
+    { text: `${foundCount()} found · ${accuracy}% accuracy · best streak ${game.bestStreak}`, size: 30 },
+    { text: `${Math.ceil(game.timeLeft)}s left · ${game.mistakes} misses · ${game.hintsUsed} hints`, size: 30 },
+    { text: game.differences.slice(0, 4).map((d) => d.trick).join(' · '), size: 23, color: '#8a6d1f' },
+    { text: game.differences.slice(4).map((d) => d.trick).join(' · '), size: 23, color: '#8a6d1f' },
   ], [
     ...(game.mode === 'campaign' && game.levelIndex < LEVELS.length - 1
       ? [{ label: 'NEXT PAIR', action: () => startLevel(game.levelIndex + 1), fill: '#06d6a0' }]
@@ -470,30 +536,41 @@ function stageShot(kind) {
     return;
   }
   if (kind === 'cover') {
-    startLevel(5); // Snowy Village, 8 differences
-    const order = game.differences.slice().sort((a, b) => a.leftX - b.leftX);
-    order.slice(0, 6).forEach((d, i) => { d.found = true; d.foundAt = performance.now() - 900 - i * 40; });
-    game.score = 3850; game.streak = 6; game.bestStreak = 6;
-    game.timeLeft = 47; game.message = 'RECOLORED! +400 · +3s · two still hiding…';
+    startLevel(7); // Lantern Harbor II at sunset, 8 differences
+    const staged = ['APPEARED', 'RECOLORED', 'SPOTTED', 'TILTED', 'FLIPPED', 'VANISHED'];
+    game.differences.forEach((d, i) => {
+      if (staged.includes(d.trick)) { d.found = true; d.foundAt = performance.now() - 900 - i * 40; }
+    });
+    game.score = 4850; game.streak = 8; game.bestStreak = 8;
+    game.hintsLeft = 2; game.hintsUsed = 1;
+    game.timeLeft = 38;
+    const moon = game.differences.find((d) => d.trick === 'VANISHED');
+    game.popups.push({ x: LEFT_X + moon.leftX, y: PANEL_Y + moon.leftY - moon.radius - 16,
+      label: '+500', until: performance.now() + 1400 });
+    game.message = 'VANISHED! +500 · +3s · two still hiding…';
     return;
   }
   if (kind === 'zoom') {
     startLevel(6); // Garden Market II, 8 differences, bright for the lens shot
-    game.differences.slice(0, 3).forEach((d, i) => { d.found = true; d.foundAt = performance.now() - 900 - i * 40; });
-    game.score = 1450; game.streak = 3; game.bestStreak = 3;
-    game.timeLeft = 82;
-    useHint();
-    game.score = 1450;
-    const target = game.hintDiff;
+    const staged = ['APPEARED', 'RECOLORED', 'SPOTTED', 'STRIPED'];
+    game.differences.forEach((d, i) => {
+      if (staged.includes(d.trick)) { d.found = true; d.foundAt = performance.now() - 900 - i * 40; }
+    });
+    game.score = 2350; game.streak = 4; game.bestStreak = 4;
+    game.timeLeft = 74;
+    game.hintsLeft = 2; game.hintsUsed = 1;
+    const target = game.differences.find((d) => d.trick === 'FLIPPED');
+    game.hintDiff = target;
+    game.hintUntil = performance.now() + 2600;
     game.zoomOn = true;
     game.mouse = { x: LEFT_X + target.leftX, y: PANEL_Y + target.leftY };
-    game.message = 'Hint pulse + zoom lens on both panels.';
+    game.message = 'HINT PULSE + TWIN ZOOM LENS — compare the cat!';
     return;
   }
   if (kind === 'complete') {
-    startLevel(5);
+    startLevel(7);
     game.differences.forEach((d) => { d.found = true; d.foundAt = performance.now() - 900; });
-    game.score = 5200; game.streak = 8; game.bestStreak = 8;
+    game.score = 6200; game.streak = 8; game.bestStreak = 8;
     game.mistakes = 1; game.hintsUsed = 0; game.timeLeft = 63;
     game.resultStars = 3;
     game.screen = 'complete';
@@ -540,6 +617,20 @@ function runSelftest() {
   check('clearing a pair reaches the star summary',
     game.screen === 'complete' && game.resultStars >= 1);
   check('keyboard cursor exists', typeof game.cursor.x === 'number');
+  check('finds pop floating score text', game.popups.length > 0);
+  const allTricks = new Set();
+  let varied = true;
+  for (let i = 0; i < LEVELS.length; i++) {
+    const level = LEVELS[i];
+    const dealt = generateDifferences(buildSceneObjects(level.theme, 1000 + i * 7919),
+      level.differences, makeRng((1000 + i * 7919) ^ 0x9e3779b9));
+    const kinds = new Set(dealt.differences.map((d) => d.trick));
+    if (kinds.size < Math.min(level.differences, 8)) varied = false;
+    dealt.differences.forEach((d) => allTricks.add(d.trick));
+  }
+  check('every pair deals varied postmark kinds', varied);
+  check('spotted and flipped tricks are in play',
+    allTricks.has('SPOTTED') && allTricks.has('FLIPPED') && allTricks.size >= 9);
   const passed = results.filter((r) => r.startsWith('PASS')).length;
   document.title = `SELFTEST ${passed}/${results.length}`;
   const div = document.createElement('div');

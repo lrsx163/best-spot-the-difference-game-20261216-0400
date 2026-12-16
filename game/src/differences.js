@@ -5,9 +5,13 @@ import { rngShuffle, rngPick } from './rng.js';
 import { cloneObjects } from './scenes.js';
 
 export const TRICKS = [
-  'VANISHED', 'APPEARED', 'RECOLORED', 'MOVED',
-  'RESIZED', 'TILTED', 'STRIPED', 'NO SHADOW',
+  'VANISHED', 'APPEARED', 'RECOLORED', 'MOVED', 'RESIZED',
+  'TILTED', 'STRIPED', 'SPOTTED', 'FLIPPED', 'NO SHADOW',
 ];
+
+// Kinds whose mirror image reads clearly at a glance; FLIPPED only ever
+// lands on one of these, everything else falls back to SPOTTED.
+const FLIPPABLE = new Set(['boat', 'cat', 'camel', 'kettle', 'flag', 'telescope', 'bird', 'chair']);
 
 const RECOLORS = ['#e4572e', '#f2c14e', '#4ea5d9', '#7fb069', '#ef6461', '#9b5de5', '#00bbf9'];
 
@@ -26,6 +30,10 @@ function applyTrick(right, trick, rng) {
     right.tilt = 0.42;
   } else if (trick === 'STRIPED') {
     right.pattern = 'stripes';
+  } else if (trick === 'SPOTTED') {
+    right.pattern = 'spots';
+  } else if (trick === 'FLIPPED') {
+    right.flip = -(right.flip || 1);
   } else if (trick === 'NO SHADOW') {
     right.shadow = false;
   }
@@ -48,10 +56,19 @@ export function generateDifferences(objects, count, rng) {
     if (chosen.length >= count) break;
     if (!chosen.includes(cand)) chosen.push(cand);
   }
-  const trickBag = rngShuffle(rng, TRICKS.concat(TRICKS));
+  // Deal tricks so one pair shows as many different postmark kinds as
+  // possible: prefer a trick not used yet on this pair and valid for
+  // this object (shadows only off the ground rows, flips only where a
+  // mirror image reads clearly).
+  const trickBag = rngShuffle(rng, TRICKS.slice());
+  const usedTricks = new Set();
+  const trickValidFor = (trick, cand) =>
+    !(trick === 'NO SHADOW' && cand.row === 'sky') &&
+    !(trick === 'FLIPPED' && !FLIPPABLE.has(cand.kind));
   const differences = chosen.map((cand, i) => {
-    let trick = trickBag[i % trickBag.length];
-    if (trick === 'NO SHADOW' && cand.row === 'sky') trick = 'TILTED';
+    let trick = trickBag.find((t) => !usedTricks.has(t) && trickValidFor(t, cand));
+    if (!trick) trick = trickBag.find((t) => trickValidFor(t, cand)) || 'RECOLORED';
+    usedTricks.add(trick);
     if (trick === 'APPEARED') {
       // The object exists only on the right postcard.
       left[cand.id].hidden = true;

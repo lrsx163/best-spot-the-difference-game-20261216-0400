@@ -10,7 +10,7 @@ function shape(ctx, fill, draw) {
   draw();
   ctx.fillStyle = fill;
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4.5;
   ctx.strokeStyle = INK;
   ctx.stroke();
 }
@@ -27,15 +27,30 @@ function triangle(ctx, x1, y1, x2, y2, x3, y3, fill) {
   shape(ctx, fill, () => { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); });
 }
 
-function stripes(ctx, o) {
-  if (o.pattern !== 'stripes') return;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(-o.s * 0.55, -o.s * 0.55, o.s * 1.1, o.s * 1.1);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  for (let i = -3; i < 4; i++) ctx.fillRect(i * o.s * 0.28, -o.s * 0.6, o.s * 0.13, o.s * 1.2);
-  ctx.restore();
+function patternOverlay(ctx, o) {
+  if (o.pattern === 'stripes') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-o.s * 0.55, -o.s * 0.55, o.s * 1.1, o.s * 1.1);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = -3; i < 4; i++) ctx.fillRect(i * o.s * 0.28, -o.s * 0.6, o.s * 0.14, o.s * 1.2);
+    ctx.restore();
+  } else if (o.pattern === 'spots') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-o.s * 0.55, -o.s * 0.55, o.s * 1.1, o.s * 1.1);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    const spots = [[-0.3, -0.3], [0.05, -0.38], [0.34, -0.18], [-0.36, 0.05],
+      [0, 0], [0.3, 0.22], [-0.2, 0.34], [0.14, 0.4]];
+    for (const [dx, dy] of spots) {
+      ctx.beginPath();
+      ctx.arc(dx * o.s, dy * o.s, o.s * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
 const PAINTERS = {
@@ -337,8 +352,104 @@ export function drawObject(ctx, o) {
   ctx.scale(o.flip || 1, 1);
   const painter = PAINTERS[o.kind] || PAINTERS.crate;
   painter(ctx, o);
-  stripes(ctx, o);
+  patternOverlay(ctx, o);
   ctx.restore();
+}
+
+// Festoon bunting strung across the top of every postcard: two sagging
+// strings of coloured pennants and glowing bulbs, identical both panels.
+function drawBunting(ctx, theme) {
+  const pennants = ['#e4572e', '#f2c14e', '#4ea5d9', '#7fb069', '#ef6461', '#9b5de5'];
+  for (const [y0, sag] of [[2, 30], [20, 40]]) {
+    ctx.strokeStyle = 'rgba(24,32,44,0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-6, y0);
+    ctx.quadraticCurveTo(SCENE_W / 2, y0 + sag * 2, SCENE_W + 6, y0);
+    ctx.stroke();
+    for (let i = 0; i < 9; i++) {
+      const t = (i + 0.5) / 9;
+      const px = -6 + t * (SCENE_W + 12);
+      const py = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (y0 + sag * 2) + t * t * y0;
+      ctx.fillStyle = pennants[(i + (y0 > 10 ? 3 : 0)) % pennants.length];
+      ctx.beginPath();
+      ctx.moveTo(px - 14, py);
+      ctx.lineTo(px + 14, py);
+      ctx.lineTo(px, py + 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.fillStyle = theme.accent;
+      ctx.beginPath();
+      ctx.arc(px + 28, py + 4, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+// Distant skyline of rooftops and towers with lit windows, behind the
+// middle row, so the horizon reads as a place and not a flat band.
+function drawSkyline(ctx, theme) {
+  ctx.fillStyle = theme.silhouette;
+  ctx.globalAlpha = 0.75;
+  const blocks = [[-10, 250, 84, 96], [66, 286, 62, 60], [140, 232, 54, 114],
+    [206, 278, 92, 68], [310, 244, 60, 102], [382, 288, 84, 58],
+    [478, 238, 52, 108], [522, 282, 58, 64]];
+  for (const [bx, by, bw, bh] of blocks) {
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.beginPath();
+    ctx.moveTo(bx - 5, by);
+    ctx.lineTo(bx + bw / 2, by - 30);
+    ctx.lineTo(bx + bw + 5, by);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#ffe9a8';
+  for (let i = 0; i < 34; i++) {
+    const wx = 14 + ((i * 149) % 528);
+    const wy = 262 + ((i * 83) % 66);
+    ctx.globalAlpha = 0.55 + ((i * 37) % 45) / 100;
+    ctx.fillRect(wx, wy, 9, 12);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Winding pale path, stepping stones and tufts across the front ground.
+function drawGroundDetail(ctx, theme) {
+  ctx.strokeStyle = theme.groundLine;
+  ctx.globalAlpha = 0.65;
+  ctx.lineWidth = 34;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-20, 492);
+  ctx.bezierCurveTo(150, 448, 330, 512, 580, 462);
+  ctx.stroke();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = theme.groundLine;
+  for (let i = 0; i < 22; i++) {
+    const gx = (i * 173) % SCENE_W;
+    const gy = 362 + ((i * 97) % 138);
+    ctx.beginPath();
+    ctx.ellipse(gx, gy, 15, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = theme.groundLine;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    const gx = 18 + ((i * 211) % 524);
+    const gy = 492 + ((i * 61) % 22);
+    for (const dx of [-8, 0, 8]) {
+      ctx.beginPath();
+      ctx.moveTo(gx + dx, gy);
+      ctx.lineTo(gx + dx * 1.6, gy - 16);
+      ctx.stroke();
+    }
+  }
 }
 
 export function drawScenePanel(ctx, themeName, objects, x, y) {
@@ -355,29 +466,24 @@ export function drawScenePanel(ctx, themeName, objects, x, y) {
   sky.addColorStop(1, theme.ground);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, SCENE_W, SCENE_H);
-  // Distant silhouette hills / rooftops, identical on both panels.
+  // Layered backdrop, identical on both panels: skyline with lit
+  // windows, rolling hills, ground path, then bunting overhead.
+  drawSkyline(ctx, theme);
   ctx.fillStyle = theme.silhouette;
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.45;
   ctx.beginPath();
-  ctx.moveTo(0, 330);
-  ctx.quadraticCurveTo(90, 250, 190, 322);
-  ctx.quadraticCurveTo(300, 238, 410, 318);
-  ctx.quadraticCurveTo(500, 262, SCENE_W, 322);
-  ctx.lineTo(SCENE_W, 360); ctx.lineTo(0, 360);
+  ctx.moveTo(0, 336);
+  ctx.quadraticCurveTo(90, 268, 190, 328);
+  ctx.quadraticCurveTo(300, 256, 410, 324);
+  ctx.quadraticCurveTo(500, 276, SCENE_W, 328);
+  ctx.lineTo(SCENE_W, 362); ctx.lineTo(0, 362);
   ctx.closePath(); ctx.fill();
   ctx.globalAlpha = 1;
   ctx.strokeStyle = theme.groundLine;
-  ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(0, 332); ctx.lineTo(SCENE_W, 332); ctx.stroke();
-  // Ground speckles and a winding path, identical on both postcards.
-  ctx.fillStyle = theme.groundLine;
-  ctx.globalAlpha = 0.5;
-  for (let i = 0; i < 26; i++) {
-    const gx = (i * 173) % SCENE_W;
-    const gy = 356 + ((i * 97) % 140);
-    ctx.beginPath(); ctx.ellipse(gx, gy, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(0, 334); ctx.lineTo(SCENE_W, 334); ctx.stroke();
+  drawGroundDetail(ctx, theme);
+  drawBunting(ctx, theme);
   for (const o of objects) drawObject(ctx, o);
   ctx.restore();
   ctx.save();
