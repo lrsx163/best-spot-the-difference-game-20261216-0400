@@ -22,8 +22,8 @@ function applyTrick(right, trick, rng) {
     if (next === right.c) next = RECOLORS[(RECOLORS.indexOf(next) + 3) % RECOLORS.length];
     right.c = next;
   } else if (trick === 'MOVED') {
-    right.x += right.x < 280 ? 64 : -64;
-    right.y += right.row === 'sky' ? 26 : -22;
+    right.x += right.x < 280 ? 56 : -56;
+    right.y += right.row === 'sky' ? 24 : -20;
   } else if (trick === 'RESIZED') {
     right.s *= right.s > 80 ? 0.62 : 1.45;
   } else if (trick === 'TILTED') {
@@ -84,7 +84,7 @@ export function generateDifferences(objects, count, rng) {
       trick,
       leftX: l.x, leftY: l.y,
       rightX: r.x, rightY: r.y,
-      radius: Math.max(46, cand.s * 0.72),
+      radius: Math.min(76, Math.max(52, cand.s * 0.55)),
       found: false,
       foundAt: 0,
     };
@@ -92,12 +92,17 @@ export function generateDifferences(objects, count, rng) {
   return { left, right, differences };
 }
 
+// Nearest unfound difference wins, so big neighbouring objects never
+// steal each other's clicks.
 export function differenceAt(differences, panel, x, y) {
+  let best = null;
+  let bestDist = Infinity;
   for (const d of differences) {
     if (d.found) continue;
     const cx = panel === 'left' ? d.leftX : d.rightX;
     const cy = panel === 'left' ? d.leftY : d.rightY;
-    if (Math.hypot(x - cx, y - cy) <= d.radius) return d;
+    const dist = Math.hypot(x - cx, y - cy);
+    if (dist <= d.radius && dist < bestDist) { best = d; bestDist = dist; }
   }
-  return null;
+  return best;
 }

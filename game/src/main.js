@@ -233,8 +233,9 @@ function drawPlayfield(now) {
   drawScenePanel(ctx, game.theme, game.right, RIGHT_X, PANEL_Y);
   for (const d of game.differences) {
     if (!d.found) continue;
-    drawFoundRing(LEFT_X + d.leftX, PANEL_Y + d.leftY, d.radius * 0.82, now, d.foundAt);
-    drawFoundRing(RIGHT_X + d.rightX, PANEL_Y + d.rightY, d.radius * 0.82, now, d.foundAt);
+    const ringR = Math.min(66, d.radius * 0.88);
+    drawFoundRing(LEFT_X + d.leftX, PANEL_Y + d.leftY, ringR, now, d.foundAt);
+    drawFoundRing(RIGHT_X + d.rightX, PANEL_Y + d.rightY, ringR, now, d.foundAt);
   }
   for (const f of game.flashes) {
     if (now > f.until) continue;
@@ -295,67 +296,49 @@ function drawPlayfield(now) {
   ctx.restore();
 }
 
+// One headline row only: level, LEFT pill, clock, score, streak.
+// Everything a glance needs, nothing small.
 function drawHud() {
   const left = game.differences.length - foundCount();
   const hudName = game.levelName.toUpperCase();
-  text(hudName, 44, 32, hudName.length > 24 ? 26 : 32, '#f4ead5');
-  text(`FOUND ${foundCount()}/${game.differences.length}`, 44, 68, 24, '#7fe3b1');
-  // Remaining counter in a bold pill, with one progress pip per find.
+  text(hudName, 44, 46, hudName.length > 24 ? 30 : 36, '#f4ead5', 'left', 900);
   ctx.fillStyle = '#ffd166';
-  ctx.beginPath(); ctx.roundRect(512, 6, 256, 62, 31); ctx.fill();
-  ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(24,32,44,0.65)'; ctx.stroke();
-  text(`LEFT ${left}`, 640, 38, 48, '#22364f', 'center', 900);
-  game.differences.forEach((d, i) => {
-    const px = 640 + (i - (game.differences.length - 1) / 2) * 30;
-    ctx.fillStyle = d.found ? '#12b76a' : 'rgba(255,255,255,0.28)';
-    ctx.beginPath(); ctx.arc(px, 84, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
-  });
-  text(`SCORE ${game.score}`, 1236, 30, 34, '#f4ead5', 'right', 900);
-  const fever = game.streak >= 3;
-  const streakLabel = fever ? `STREAK ×${multiplier()} FEVER` : `STREAK ×${multiplier()}`;
-  if (fever) {
-    ctx.fillStyle = '#ef6461';
-    ctx.beginPath(); ctx.roundRect(954, 50, 282, 40, 20); ctx.fill();
-    text(streakLabel, 1095, 71, 27, '#ffffff', 'center', 900);
-  } else {
-    text(streakLabel, 1236, 68, 26, '#8fb8dd', 'right');
-  }
-  // Timer bar: green to red as the postcard clock runs out.
+  ctx.beginPath(); ctx.roundRect(500, 10, 280, 72, 36); ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(24,32,44,0.65)'; ctx.stroke();
+  text(`LEFT ${left}`, 640, 48, 54, '#22364f', 'center', 900);
   const frac = Math.max(0, Math.min(1, game.timeLeft / game.timeTotal));
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  ctx.beginPath(); ctx.roundRect(44, 100, 1192, 14, 7); ctx.fill();
-  ctx.fillStyle = frac > 0.35 ? '#06d6a0' : frac > 0.15 ? '#f2c14e' : '#ef6461';
-  if (frac > 0.005) {
-    ctx.beginPath(); ctx.roundRect(44, 100, 1192 * frac, 14, 7); ctx.fill();
-  }
   const secs = Math.ceil(game.timeLeft);
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  text(clock, 852, 38, 36, frac > 0.15 ? '#ffffff' : '#ef6461', 'left', 900);
+  text(clock, 812, 46, 44, frac > 0.15 ? '#ffffff' : '#ef6461', 'left', 900);
+  text(`${game.score}`, 1236, 46, 44, '#f4ead5', 'right', 900);
+  // Timer bar under the headline row, green to red.
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath(); ctx.roundRect(44, 96, 1192, 12, 6); ctx.fill();
+  ctx.fillStyle = frac > 0.35 ? '#06d6a0' : frac > 0.15 ? '#f2c14e' : '#ef6461';
+  if (frac > 0.005) {
+    ctx.beginPath(); ctx.roundRect(44, 96, 1192 * frac, 12, 6); ctx.fill();
+  }
 }
 
+// Bottom strip, headline size only: found count, streak, the last
+// trick stamped, and three big buttons. Depth lives on the map and
+// the complete screen, not squeezed under the panels.
 function drawBottomStrip() {
-  // Postmark stamps: one big readable pill per trick found this pair.
-  const found = game.differences.filter((d) => d.found);
-  text('POSTMARKS', 44, 662, 22, '#8fb8dd', 'left', 900);
-  let stampX = 44;
-  for (const d of found.slice(0, 6)) {
-    const w = 26 + d.trick.length * 12;
-    if (stampX + w > 806) break;
-    ctx.fillStyle = 'rgba(255,209,102,0.14)';
-    ctx.beginPath(); ctx.roundRect(stampX, 684, w, 48, 24); ctx.fill();
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5; ctx.stroke();
-    text(`✓ ${d.trick}`, stampX + w / 2, 709, 19, '#ffd166', 'center', 900);
-    stampX += w + 10;
+  const fever = game.streak >= 3;
+  const streakLabel = fever ? `STREAK ×${multiplier()} FEVER` : `STREAK ×${multiplier()}`;
+  text(`FOUND ${foundCount()}/${game.differences.length}`, 44, 688, 40, '#7fe3b1', 'left', 900);
+  if (fever) {
+    ctx.fillStyle = '#ef6461';
+    ctx.beginPath(); ctx.roundRect(330, 658, 330, 60, 30); ctx.fill();
+    text(streakLabel, 495, 689, 32, '#ffffff', 'center', 900);
+  } else {
+    text(streakLabel, 330, 688, 36, '#8fb8dd', 'left', 900);
   }
-  if (!found.length) {
-    text('find a difference to stamp its postmark here', 44, 708, 24, '#5f7d9c', 'left', 600);
-  }
-  text(game.message, 44, 766, 27, '#ffffff', 'left', 800);
-  button(816, 664, 142, 64, `HINT ×${game.hintsLeft}`, () => useHint(), '#06d6a0');
-  button(968, 664, 150, 64, game.zoomOn ? 'ZOOM ON' : 'ZOOM', () => { game.zoomOn = !game.zoomOn; playClick(); },
+  text(game.message, 44, 756, 34, '#ffffff', 'left', 900);
+  button(816, 652, 142, 76, `HINT ×${game.hintsLeft}`, () => useHint(), '#06d6a0');
+  button(968, 652, 150, 76, game.zoomOn ? 'ZOOM ON' : 'ZOOM', () => { game.zoomOn = !game.zoomOn; playClick(); },
     game.zoomOn ? '#ffd166' : '#8fb8dd');
-  button(1128, 664, 108, 64, 'PAUSE', () => { if (game.screen === 'playing') game.screen = 'paused'; }, '#e8e3d9');
+  button(1128, 652, 108, 76, 'PAUSE', () => { if (game.screen === 'playing') game.screen = 'paused'; }, '#e8e3d9');
 }
 
 const THEME_STRIPES = {
@@ -429,10 +412,10 @@ function drawComplete() {
   drawOverlay(campaignDone ? 'ATLAS COMPLETE!' : 'PAIR COMPLETE!', [
     { text: '★'.repeat(game.resultStars) + '☆'.repeat(3 - game.resultStars), size: 84, color: '#f2a007' },
     { text: `SCORE ${game.score}`, size: 44, color: '#22364f' },
-    { text: `${foundCount()} found · ${accuracy}% accuracy · best streak ${game.bestStreak}`, size: 30 },
-    { text: `${Math.ceil(game.timeLeft)}s left · ${game.mistakes} misses · ${game.hintsUsed} hints`, size: 30 },
-    { text: game.differences.slice(0, 4).map((d) => d.trick).join(' · '), size: 23, color: '#8a6d1f' },
-    { text: game.differences.slice(4).map((d) => d.trick).join(' · '), size: 23, color: '#8a6d1f' },
+    { text: `${foundCount()} FOUND · ${accuracy}% ACCURACY`, size: 36 },
+    { text: `BEST STREAK ${game.bestStreak} · ${Math.ceil(game.timeLeft)}s LEFT`, size: 36 },
+    { text: game.differences.slice(0, 4).map((d) => d.trick).join(' · '), size: 27, color: '#8a6d1f' },
+    { text: game.differences.slice(4).map((d) => d.trick).join(' · '), size: 27, color: '#8a6d1f' },
   ], [
     ...(game.mode === 'campaign' && game.levelIndex < LEVELS.length - 1
       ? [{ label: 'NEXT PAIR', action: () => startLevel(game.levelIndex + 1), fill: '#06d6a0' }]
@@ -535,36 +518,48 @@ function stageShot(kind) {
     game.screen = 'map';
     return;
   }
+  // Pick found differences greedily far apart, so the staged rings
+  // spread across both panels instead of clustering.
+  const spreadFound = (count) => {
+    const pool = game.differences.slice();
+    const picked = [];
+    while (picked.length < count && pool.length) {
+      let bestI = 0; let bestScore = -1;
+      pool.forEach((d, i) => {
+        const score = picked.length
+          ? Math.min(...picked.map((p) => Math.hypot(p.leftX - d.leftX, p.leftY - d.leftY)))
+          : d.leftX + d.leftY;
+        if (score > bestScore) { bestScore = score; bestI = i; }
+      });
+      picked.push(pool.splice(bestI, 1)[0]);
+    }
+    picked.forEach((d, i) => { d.found = true; d.foundAt = performance.now() - 900 - i * 40; });
+    return picked;
+  };
   if (kind === 'cover') {
-    startLevel(7); // Lantern Harbor II at sunset, 8 differences
-    const staged = ['APPEARED', 'RECOLORED', 'SPOTTED', 'TILTED', 'FLIPPED', 'VANISHED'];
-    game.differences.forEach((d, i) => {
-      if (staged.includes(d.trick)) { d.found = true; d.foundAt = performance.now() - 900 - i * 40; }
-    });
+    startLevel(6); // Garden Market II: bright, clean, 8 differences
+    const picked = spreadFound(5);
     game.score = 4850; game.streak = 8; game.bestStreak = 8;
     game.hintsLeft = 2; game.hintsUsed = 1;
-    game.timeLeft = 38;
-    const moon = game.differences.find((d) => d.trick === 'VANISHED');
-    game.popups.push({ x: LEFT_X + moon.leftX, y: PANEL_Y + moon.leftY - moon.radius - 16,
+    game.timeLeft = 42;
+    const last = picked[picked.length - 1];
+    game.popups.push({ x: LEFT_X + last.leftX, y: PANEL_Y + last.leftY - last.radius - 16,
       label: '+500', until: performance.now() + 1400 });
-    game.message = 'VANISHED! +500 · +3s · two still hiding…';
+    game.message = `${last.trick}! +500 · +3s · three still hiding…`;
     return;
   }
   if (kind === 'zoom') {
-    startLevel(6); // Garden Market II, 8 differences, bright for the lens shot
-    const staged = ['APPEARED', 'RECOLORED', 'SPOTTED', 'STRIPED'];
-    game.differences.forEach((d, i) => {
-      if (staged.includes(d.trick)) { d.found = true; d.foundAt = performance.now() - 900 - i * 40; }
-    });
+    startLevel(7); // Lantern Harbor II for the lens shot
+    spreadFound(3);
     game.score = 2350; game.streak = 4; game.bestStreak = 4;
     game.timeLeft = 74;
     game.hintsLeft = 2; game.hintsUsed = 1;
-    const target = game.differences.find((d) => d.trick === 'FLIPPED');
+    const target = game.differences.find((d) => !d.found);
     game.hintDiff = target;
     game.hintUntil = performance.now() + 2600;
     game.zoomOn = true;
     game.mouse = { x: LEFT_X + target.leftX, y: PANEL_Y + target.leftY };
-    game.message = 'HINT PULSE + TWIN ZOOM LENS — compare the cat!';
+    game.message = 'HINT PULSE + TWIN ZOOM LENS!';
     return;
   }
   if (kind === 'complete') {
@@ -631,6 +626,10 @@ function runSelftest() {
   check('every pair deals varied postmark kinds', varied);
   check('spotted and flipped tricks are in play',
     allTricks.has('SPOTTED') && allTricks.has('FLIPPED') && allTricks.size >= 9);
+  const cleanScene = buildSceneObjects('garden', 4242);
+  check('scene is twelve big objects, nothing small',
+    cleanScene.length === 12 && cleanScene.every((o) => o.s >= 80));
+  check('click radius stays inside its object', game.differences.every((d) => d.radius <= 76));
   const passed = results.filter((r) => r.startsWith('PASS')).length;
   document.title = `SELFTEST ${passed}/${results.length}`;
   const div = document.createElement('div');
