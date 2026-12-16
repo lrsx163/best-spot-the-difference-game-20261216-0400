@@ -1,0 +1,86 @@
+// The difference generator: pick well-spread objects and apply one named
+// postmark trick to each on the right-hand postcard only. Tricks are big,
+// fair and object-level, so a careful eye always can find them.
+import { rngShuffle, rngPick } from './rng.js';
+import { cloneObjects } from './scenes.js';
+
+export const TRICKS = [
+  'VANISHED', 'APPEARED', 'RECOLORED', 'MOVED',
+  'RESIZED', 'TILTED', 'STRIPED', 'NO SHADOW',
+];
+
+const RECOLORS = ['#e4572e', '#f2c14e', '#4ea5d9', '#7fb069', '#ef6461', '#9b5de5', '#00bbf9'];
+
+function applyTrick(right, trick, rng) {
+  if (trick === 'VANISHED') right.hidden = true;
+  else if (trick === 'RECOLORED') {
+    let next = rngPick(rng, RECOLORS);
+    if (next === right.c) next = RECOLORS[(RECOLORS.indexOf(next) + 3) % RECOLORS.length];
+    right.c = next;
+  } else if (trick === 'MOVED') {
+    right.x += right.x < 280 ? 64 : -64;
+    right.y += right.row === 'sky' ? 26 : -22;
+  } else if (trick === 'RESIZED') {
+    right.s *= right.s > 80 ? 0.62 : 1.45;
+  } else if (trick === 'TILTED') {
+    right.tilt = 0.42;
+  } else if (trick === 'STRIPED') {
+    right.pattern = 'stripes';
+  } else if (trick === 'NO SHADOW') {
+    right.shadow = false;
+  }
+}
+
+// Returns { left, right, differences } where each difference names its
+// object, its trick and the click point on each panel.
+export function generateDifferences(objects, count, rng) {
+  const left = cloneObjects(objects);
+  const right = cloneObjects(objects);
+  const candidates = rngShuffle(rng, objects.filter((o) => o.s >= 44));
+  const chosen = [];
+  for (const cand of candidates) {
+    if (chosen.length >= count) break;
+    const tooClose = chosen.some((c) => Math.hypot(c.x - cand.x, c.y - cand.y) < 118);
+    if (!tooClose) chosen.push(cand);
+  }
+  // If spacing starved us (busy late levels), top up with the rest.
+  for (const cand of candidates) {
+    if (chosen.length >= count) break;
+    if (!chosen.includes(cand)) chosen.push(cand);
+  }
+  const trickBag = rngShuffle(rng, TRICKS.concat(TRICKS));
+  const differences = chosen.map((cand, i) => {
+    let trick = trickBag[i % trickBag.length];
+    if (trick === 'NO SHADOW' && cand.row === 'sky') trick = 'TILTED';
+    if (trick === 'APPEARED') {
+      // The object exists only on the right postcard.
+      left[cand.id].hidden = true;
+    } else {
+      applyTrick(right[cand.id], trick, rng);
+    }
+    const l = left[cand.id];
+    const r = right[cand.id];
+    return {
+      id: i,
+      objectId: cand.id,
+      kind: cand.kind,
+      trick,
+      leftX: l.x, leftY: l.y,
+      rightX: r.x, rightY: r.y,
+      radius: Math.max(46, cand.s * 0.72),
+      found: false,
+      foundAt: 0,
+    };
+  });
+  return { left, right, differences };
+}
+
+export function differenceAt(differences, panel, x, y) {
+  for (const d of differences) {
+    if (d.found) continue;
+    const cx = panel === 'left' ? d.leftX : d.rightX;
+    const cy = panel === 'left' ? d.leftY : d.rightY;
+    if (Math.hypot(x - cx, y - cy) <= d.radius) return d;
+  }
+  return null;
+}
