@@ -27,19 +27,21 @@ function triangle(ctx, x1, y1, x2, y2, x3, y3, fill) {
   shape(ctx, fill, () => { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); });
 }
 
+// Stripes/spots stay inside a round mask hugging the object, so the
+// pattern reads as painted ON the object, never as bars over the sky.
 function patternOverlay(ctx, o) {
   if (o.pattern === 'stripes') {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(-o.s * 0.55, -o.s * 0.55, o.s * 1.1, o.s * 1.1);
+    ctx.ellipse(0, o.s * 0.04, o.s * 0.42, o.s * 0.34, 0, 0, Math.PI * 2);
     ctx.clip();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    for (let i = -3; i < 4; i++) ctx.fillRect(i * o.s * 0.24, -o.s * 0.6, o.s * 0.09, o.s * 1.2);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    for (let i = -3; i < 4; i++) ctx.fillRect(i * o.s * 0.24, -o.s * 0.6, o.s * 0.1, o.s * 1.2);
     ctx.restore();
   } else if (o.pattern === 'spots') {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(-o.s * 0.55, -o.s * 0.55, o.s * 1.1, o.s * 1.1);
+    ctx.ellipse(0, o.s * 0.02, o.s * 0.44, o.s * 0.38, 0, 0, Math.PI * 2);
     ctx.clip();
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     const spots = [[-0.3, -0.3], [0.05, -0.38], [0.34, -0.18], [-0.36, 0.05],
@@ -73,16 +75,28 @@ const PAINTERS = {
     });
   },
   cloud(ctx, o) {
-    circle(ctx, -o.s * 0.28, o.s * 0.08, o.s * 0.26, '#ffffff');
-    circle(ctx, 0, -o.s * 0.08, o.s * 0.34, '#ffffff');
-    circle(ctx, o.s * 0.3, o.s * 0.08, o.s * 0.25, '#ffffff');
-    box(ctx, -o.s * 0.5, o.s * 0.02, o.s, o.s * 0.24, '#ffffff');
+    // Puffy silhouette: white humps filled seam-free, then only the
+    // outer arcs and flat base are inked.
+    ctx.fillStyle = '#ffffff';
+    for (const [dx, dy, r] of [[-0.28, 0.08, 0.24], [0, -0.08, 0.33], [0.3, 0.08, 0.23]]) {
+      ctx.beginPath(); ctx.arc(o.s * dx, o.s * dy, o.s * r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillRect(-o.s * 0.48, 0, o.s * 0.96, o.s * 0.26);
+    ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(-o.s * 0.28, o.s * 0.08, o.s * 0.24, Math.PI * 0.55, Math.PI * 1.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -o.s * 0.08, o.s * 0.33, Math.PI * 1.02, Math.PI * 1.98); ctx.stroke();
+    ctx.beginPath(); ctx.arc(o.s * 0.3, o.s * 0.08, o.s * 0.23, Math.PI * 1.5, Math.PI * 0.45); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-o.s * 0.48, o.s * 0.26); ctx.lineTo(o.s * 0.48, o.s * 0.26); ctx.stroke();
   },
   bird(ctx, o) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(-o.s * 0.22, 0, o.s * 0.24, Math.PI * 1.1, Math.PI * 1.95); ctx.stroke();
-    ctx.beginPath(); ctx.arc(o.s * 0.22, 0, o.s * 0.24, Math.PI * 1.05, Math.PI * 1.9); ctx.stroke();
-    circle(ctx, 0, o.s * 0.06, o.s * 0.1, o.c);
+    // A plump songbird: round body, raised wing, beak and tail, so it
+    // holds its own beside the sun and clouds instead of vanishing.
+    triangle(ctx, -o.s * 0.3, o.s * 0.1, -o.s * 0.58, o.s * 0.34, -o.s * 0.18, o.s * 0.3, o.c2);
+    shape(ctx, o.c, () => ctx.ellipse(0, o.s * 0.08, o.s * 0.36, o.s * 0.28, -0.25, 0, Math.PI * 2));
+    shape(ctx, o.c2, () => ctx.ellipse(-o.s * 0.04, o.s * 0.02, o.s * 0.2, o.s * 0.13, -0.5, 0, Math.PI * 2));
+    circle(ctx, o.s * 0.3, -o.s * 0.16, o.s * 0.19, o.c);
+    triangle(ctx, o.s * 0.46, -o.s * 0.2, o.s * 0.66, -o.s * 0.12, o.s * 0.45, -o.s * 0.06, '#f2a007');
+    circle(ctx, o.s * 0.34, -o.s * 0.2, o.s * 0.045, '#18202c');
   },
   star(ctx, o) {
     shape(ctx, '#ffd166', () => {
@@ -100,11 +114,13 @@ const PAINTERS = {
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.beginPath(); ctx.ellipse(-o.s * 0.14, -o.s * 0.32, o.s * 0.1, o.s * 0.18, 0.4, 0, Math.PI * 2); ctx.fill();
     triangle(ctx, -o.s * 0.08, o.s * 0.16, o.s * 0.08, o.s * 0.16, 0, o.s * 0.3, o.c2);
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(0, o.s * 0.3);
-    ctx.quadraticCurveTo(o.s * 0.16, o.s * 0.48, 0, o.s * 0.66); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-o.s * 0.06, o.s * 0.28); ctx.lineTo(-o.s * 0.11, o.s * 0.42); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(o.s * 0.06, o.s * 0.28); ctx.lineTo(o.s * 0.11, o.s * 0.42); ctx.stroke();
+    box(ctx, -o.s * 0.13, o.s * 0.42, o.s * 0.26, o.s * 0.2, '#8a5a3b');
   },
   house(ctx, o) {
+    box(ctx, o.s * 0.18, -o.s * 0.52, o.s * 0.14, o.s * 0.3, '#8a5a3b');
     box(ctx, -o.s * 0.36, -o.s * 0.05, o.s * 0.72, o.s * 0.52, o.c2);
     triangle(ctx, -o.s * 0.46, -o.s * 0.05, o.s * 0.46, -o.s * 0.05, 0, -o.s * 0.48, o.c);
     box(ctx, -o.s * 0.1, o.s * 0.14, o.s * 0.2, o.s * 0.33, '#5b3a29');
@@ -132,21 +148,30 @@ const PAINTERS = {
     triangle(ctx, 0, -o.s * 0.44, 0, o.s * 0.05, -o.s * 0.3, o.s * 0.05, o.c2);
   },
   stall(ctx, o) {
-    box(ctx, -o.s * 0.4, o.s * 0.02, o.s * 0.8, o.s * 0.44, '#a9714b');
+    // Market stall: striped scalloped awning on two posts, counter
+    // piled with big round produce in the dealt colours.
+    box(ctx, -o.s * 0.44, -o.s * 0.2, o.s * 0.09, o.s * 0.66, '#6b4632');
+    box(ctx, o.s * 0.35, -o.s * 0.2, o.s * 0.09, o.s * 0.66, '#6b4632');
+    box(ctx, -o.s * 0.42, o.s * 0.08, o.s * 0.84, o.s * 0.38, '#a9714b');
     for (let i = 0; i < 4; i++) {
-      box(ctx, -o.s * 0.46 + i * o.s * 0.23, -o.s * 0.42, o.s * 0.23, o.s * 0.2, i % 2 ? '#ffffff' : o.c);
+      box(ctx, -o.s * 0.48 + i * o.s * 0.24, -o.s * 0.46, o.s * 0.24, o.s * 0.22, i % 2 ? '#ffffff' : o.c);
+      shape(ctx, i % 2 ? '#ffffff' : o.c,
+        () => ctx.arc(-o.s * 0.36 + i * o.s * 0.24, -o.s * 0.24, o.s * 0.12, 0, Math.PI));
     }
-    circle(ctx, -o.s * 0.24, -o.s * 0.02, o.s * 0.11, o.c2);
-    circle(ctx, 0, -o.s * 0.06, o.s * 0.12, '#f2c14e');
-    circle(ctx, o.s * 0.24, -o.s * 0.02, o.s * 0.11, '#7fb069');
+    circle(ctx, -o.s * 0.26, -o.s * 0.02, o.s * 0.13, o.c2);
+    circle(ctx, 0, -o.s * 0.06, o.s * 0.14, '#f2c14e');
+    circle(ctx, o.s * 0.26, -o.s * 0.02, o.s * 0.13, '#7fb069');
   },
   tree(ctx, o) {
+    // Canopy is always layered greens; the dealt colour shows as big
+    // fruit, so a RECOLORED tree swaps its fruit colour, never turns blue.
     box(ctx, -o.s * 0.07, o.s * 0.05, o.s * 0.14, o.s * 0.44, '#6b4632');
-    circle(ctx, 0, -o.s * 0.28, o.s * 0.36, o.c === '#f2c14e' ? '#5d9c59' : o.c);
-    circle(ctx, -o.s * 0.28, -o.s * 0.05, o.s * 0.24, '#4a7c59');
-    circle(ctx, o.s * 0.28, -o.s * 0.05, o.s * 0.24, '#4a7c59');
-    circle(ctx, -o.s * 0.14, -o.s * 0.3, o.s * 0.07, '#ef6461');
-    circle(ctx, o.s * 0.16, -o.s * 0.16, o.s * 0.07, '#ef6461');
+    circle(ctx, -o.s * 0.28, -o.s * 0.05, o.s * 0.25, '#3e7040');
+    circle(ctx, o.s * 0.28, -o.s * 0.05, o.s * 0.25, '#3e7040');
+    circle(ctx, 0, -o.s * 0.3, o.s * 0.37, '#57a04b');
+    circle(ctx, -o.s * 0.16, -o.s * 0.32, o.s * 0.09, o.c);
+    circle(ctx, o.s * 0.18, -o.s * 0.18, o.s * 0.09, o.c);
+    circle(ctx, 0, -o.s * 0.08, o.s * 0.09, o.c);
   },
   pine(ctx, o) {
     box(ctx, -o.s * 0.06, o.s * 0.3, o.s * 0.12, o.s * 0.2, '#6b4632');
@@ -306,6 +331,14 @@ const PAINTERS = {
     triangle(ctx, o.s * 0.24, -o.s * 0.38, o.s * 0.06, -o.s * 0.42, o.s * 0.2, -o.s * 0.62, o.c);
     circle(ctx, -o.s * 0.1, -o.s * 0.24, o.s * 0.045, '#18202c');
     circle(ctx, o.s * 0.1, -o.s * 0.24, o.s * 0.045, '#18202c');
+    triangle(ctx, -o.s * 0.045, -o.s * 0.15, o.s * 0.045, -o.s * 0.15, 0, -o.s * 0.09, '#ef6461');
+    ctx.strokeStyle = 'rgba(24,32,44,0.55)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(side * o.s * 0.12, -o.s * 0.13);
+      ctx.lineTo(side * o.s * 0.3, -o.s * 0.16); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(side * o.s * 0.12, -o.s * 0.09);
+      ctx.lineTo(side * o.s * 0.3, -o.s * 0.05); ctx.stroke();
+    }
     ctx.strokeStyle = o.c; ctx.lineWidth = o.s * 0.11; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(o.s * 0.3, o.s * 0.34);
     ctx.quadraticCurveTo(o.s * 0.62, o.s * 0.2, o.s * 0.52, -o.s * 0.18); ctx.stroke();
@@ -356,9 +389,11 @@ export function drawObject(ctx, o) {
   ctx.restore();
 }
 
-// One clean postcard: sky gradient, one soft hill line, flat ground,
-// then the twelve big objects. Nothing decorative competes with them,
-// so the two panels compare at a glance at any size.
+// One rich postcard: sky gradient with two soft glow discs, two
+// layered hill silhouettes, ground with a pale winding path and big
+// soft meadow patches, then the fifteen big objects. The backdrop is
+// identical on both panels and low-contrast, so it makes the place
+// feel complete without ever competing with a difference.
 export function drawScenePanel(ctx, themeName, objects, x, y) {
   const theme = THEMES[themeName];
   ctx.save();
@@ -371,17 +406,41 @@ export function drawScenePanel(ctx, themeName, objects, x, y) {
   sky.addColorStop(1, theme.skyBottom);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, SCENE_W, 360);
-  ctx.fillStyle = theme.ground;
-  ctx.fillRect(0, 360, SCENE_W, SCENE_H - 360);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.beginPath(); ctx.arc(96, 84, 86, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(478, 150, 64, 0, Math.PI * 2); ctx.fill();
+  // Far hills, then nearer hills, both in the theme silhouette.
   ctx.fillStyle = theme.silhouette;
-  ctx.globalAlpha = 0.35;
+  ctx.globalAlpha = 0.22;
   ctx.beginPath();
   ctx.moveTo(0, 360);
-  ctx.quadraticCurveTo(140, 300, 280, 352);
-  ctx.quadraticCurveTo(420, 302, SCENE_W, 356);
+  ctx.quadraticCurveTo(110, 258, 240, 330);
+  ctx.quadraticCurveTo(360, 252, 470, 322);
+  ctx.quadraticCurveTo(530, 286, SCENE_W, 330);
+  ctx.lineTo(SCENE_W, 362); ctx.lineTo(0, 362);
+  ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 0.38;
+  ctx.beginPath();
+  ctx.moveTo(0, 360);
+  ctx.quadraticCurveTo(150, 306, 290, 350);
+  ctx.quadraticCurveTo(430, 304, SCENE_W, 352);
   ctx.lineTo(SCENE_W, 362); ctx.lineTo(0, 362);
   ctx.closePath(); ctx.fill();
   ctx.globalAlpha = 1;
+  ctx.fillStyle = theme.ground;
+  ctx.fillRect(0, 360, SCENE_W, SCENE_H - 360);
+  // Pale path sweeping through the front row + soft meadow patches.
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.beginPath();
+  ctx.moveTo(0, 492);
+  ctx.quadraticCurveTo(200, 452, 380, 486);
+  ctx.quadraticCurveTo(480, 504, SCENE_W, 492);
+  ctx.lineTo(SCENE_W, SCENE_H); ctx.lineTo(0, SCENE_H);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  for (const [px, py, pr] of [[90, 402, 74], [300, 418, 92], [492, 398, 70]]) {
+    ctx.beginPath(); ctx.ellipse(px, py, pr, 17, 0, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.strokeStyle = theme.groundLine;
   ctx.lineWidth = 6;
   ctx.beginPath(); ctx.moveTo(0, 360); ctx.lineTo(SCENE_W, 360); ctx.stroke();

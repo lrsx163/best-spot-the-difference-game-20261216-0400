@@ -48,7 +48,7 @@ export function generateDifferences(objects, count, rng) {
   const chosen = [];
   for (const cand of candidates) {
     if (chosen.length >= count) break;
-    const tooClose = chosen.some((c) => Math.hypot(c.x - cand.x, c.y - cand.y) < 118);
+    const tooClose = chosen.some((c) => Math.hypot(c.x - cand.x, c.y - cand.y) < 100);
     if (!tooClose) chosen.push(cand);
   }
   // If spacing starved us (busy late levels), top up with the rest.

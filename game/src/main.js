@@ -184,9 +184,11 @@ function button(x, y, w, h, label, action, fill = '#f2c14e', color = '#22364f') 
   game.buttons.push({ x, y, w, h, action });
 }
 
-// A found difference: thick green ring with a white edge and a green
-// tick badge, stamped identically on both postcards.
-function drawFoundRing(cx, cy, radius, now, foundAt) {
+// A found difference: thick green ring with a white edge, a green
+// tick badge and a name tag naming the trick (VANISHED, FLIPPED…),
+// stamped identically on both postcards so the kinds of difference
+// in play are readable at a glance, even shrunk.
+function drawFoundRing(cx, cy, radius, now, foundAt, trick, panelX) {
   const pop = Math.min(1, (now - foundAt) / 260);
   const r = radius * (0.55 + 0.45 * pop) + Math.sin(pop * Math.PI) * 8;
   ctx.strokeStyle = 'rgba(255,255,255,0.95)';
@@ -205,6 +207,16 @@ function drawFoundRing(cx, cy, radius, now, foundAt) {
   ctx.lineTo(bx - 2, by + 7);
   ctx.lineTo(bx + 9, by - 7);
   ctx.stroke();
+  if (trick && pop >= 1) {
+    ctx.font = '900 19px system-ui, sans-serif';
+    const tagW = ctx.measureText(trick).width + 22;
+    const tagX = Math.max(panelX + 6, Math.min(panelX + SCENE_W - tagW - 6, cx - tagW / 2));
+    const tagY = Math.min(PANEL_Y + SCENE_H - 34, cy + r - 4);
+    ctx.fillStyle = '#0e8a4f';
+    ctx.beginPath(); ctx.roundRect(tagX, tagY, tagW, 28, 14); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    text(trick, tagX + tagW / 2, tagY + 15, 19, '#ffffff', 'center', 900);
+  }
 }
 
 function drawZoomLens(panelX, objects, sceneX, sceneY) {
@@ -234,8 +246,8 @@ function drawPlayfield(now) {
   for (const d of game.differences) {
     if (!d.found) continue;
     const ringR = Math.min(66, d.radius * 0.88);
-    drawFoundRing(LEFT_X + d.leftX, PANEL_Y + d.leftY, ringR, now, d.foundAt);
-    drawFoundRing(RIGHT_X + d.rightX, PANEL_Y + d.rightY, ringR, now, d.foundAt);
+    drawFoundRing(LEFT_X + d.leftX, PANEL_Y + d.leftY, ringR, now, d.foundAt, d.trick, LEFT_X);
+    drawFoundRing(RIGHT_X + d.rightX, PANEL_Y + d.rightY, ringR, now, d.foundAt, d.trick, RIGHT_X);
   }
   for (const f of game.flashes) {
     if (now > f.until) continue;
@@ -364,7 +376,7 @@ function drawMap() {
       locked ? '#5f7d9c' : '#22364f', 'left', 800);
     text(`${level.differences} TO SPOT`, x + 74, y + 78, 21, '#5f7d9c', 'left', 800);
     const stars = game.progress.stars[i] || 0;
-    text('★'.repeat(stars) + '☆'.repeat(3 - stars), x + w - 16, y + 80, 27,
+    text('★'.repeat(stars) + '☆'.repeat(3 - stars), x + w - 14, y + 80, 21,
       stars ? '#f2a007' : '#b9c6d4', 'right');
     if (!locked) game.buttons.push({ x, y, w, h, action: () => { playClick(); startLevel(i); } });
   });
@@ -410,12 +422,12 @@ function drawComplete() {
     Math.max(1, foundCount() + game.mistakes));
   const campaignDone = game.mode === 'campaign' && game.levelIndex === LEVELS.length - 1;
   drawOverlay(campaignDone ? 'ATLAS COMPLETE!' : 'PAIR COMPLETE!', [
-    { text: '★'.repeat(game.resultStars) + '☆'.repeat(3 - game.resultStars), size: 84, color: '#f2a007' },
-    { text: `SCORE ${game.score}`, size: 44, color: '#22364f' },
-    { text: `${foundCount()} FOUND · ${accuracy}% ACCURACY`, size: 36 },
-    { text: `BEST STREAK ${game.bestStreak} · ${Math.ceil(game.timeLeft)}s LEFT`, size: 36 },
-    { text: game.differences.slice(0, 4).map((d) => d.trick).join(' · '), size: 27, color: '#8a6d1f' },
-    { text: game.differences.slice(4).map((d) => d.trick).join(' · '), size: 27, color: '#8a6d1f' },
+    { text: '★'.repeat(game.resultStars) + '☆'.repeat(3 - game.resultStars), size: 66, color: '#f2a007' },
+    { text: `SCORE ${game.score}`, size: 46, color: '#22364f' },
+    { text: `${foundCount()} FOUND · ${accuracy}% ACCURACY`, size: 37 },
+    { text: `BEST STREAK ${game.bestStreak} · ${Math.ceil(game.timeLeft)}s LEFT`, size: 37 },
+    { text: game.differences.slice(0, 4).map((d) => d.trick).join(' · '), size: 29, color: '#8a6d1f' },
+    { text: game.differences.slice(4).map((d) => d.trick).join(' · '), size: 29, color: '#8a6d1f' },
   ], [
     ...(game.mode === 'campaign' && game.levelIndex < LEVELS.length - 1
       ? [{ label: 'NEXT PAIR', action: () => startLevel(game.levelIndex + 1), fill: '#06d6a0' }]
@@ -537,7 +549,7 @@ function stageShot(kind) {
     return picked;
   };
   if (kind === 'cover') {
-    startLevel(6); // Garden Market II: bright, clean, 8 differences
+    startLevel(7); // Lantern Harbor II: sunset postcard, 8 differences
     const picked = spreadFound(5);
     game.score = 4850; game.streak = 8; game.bestStreak = 8;
     game.hintsLeft = 2; game.hintsUsed = 1;
@@ -549,12 +561,16 @@ function stageShot(kind) {
     return;
   }
   if (kind === 'zoom') {
-    startLevel(7); // Lantern Harbor II for the lens shot
+    startLevel(6); // Garden Market II for the lens shot
     spreadFound(3);
     game.score = 2350; game.streak = 4; game.bestStreak = 4;
     game.timeLeft = 74;
     game.hintsLeft = 2; game.hintsUsed = 1;
-    const target = game.differences.find((d) => !d.found);
+    // Lens target: an unfound difference present on both panels, so
+    // both lenses show a magnified object, never empty ground.
+    const target = game.differences.find((d) => !d.found &&
+      d.trick !== 'APPEARED' && d.trick !== 'VANISHED') ||
+      game.differences.find((d) => !d.found);
     game.hintDiff = target;
     game.hintUntil = performance.now() + 2600;
     game.zoomOn = true;
@@ -627,8 +643,8 @@ function runSelftest() {
   check('spotted and flipped tricks are in play',
     allTricks.has('SPOTTED') && allTricks.has('FLIPPED') && allTricks.size >= 9);
   const cleanScene = buildSceneObjects('garden', 4242);
-  check('scene is twelve big objects, nothing small',
-    cleanScene.length === 12 && cleanScene.every((o) => o.s >= 80));
+  check('scene is fifteen big objects, nothing small',
+    cleanScene.length === 15 && cleanScene.every((o) => o.s >= 72));
   check('click radius stays inside its object', game.differences.every((d) => d.radius <= 76));
   const passed = results.filter((r) => r.startsWith('PASS')).length;
   document.title = `SELFTEST ${passed}/${results.length}`;

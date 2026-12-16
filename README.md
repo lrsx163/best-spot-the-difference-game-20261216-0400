@@ -6,13 +6,15 @@
 
 **Postcard Pairs** — a spot-the-difference campaign across six illustrated
 places: Lantern Harbor, Garden Market, Cozy Kitchen, Night Observatory,
-Desert Caravan and Snowy Village. Each postcard is clean and bold:
-twelve big objects in three rows, nothing decorative competing with
-them, so the two near-identical panels compare at a glance. Click
-either panel where they differ. Every difference is a named trick on a
-real object — VANISHED, APPEARED, RECOLORED, MOVED, RESIZED, TILTED,
-STRIPED, SPOTTED, FLIPPED or NO SHADOW — dealt so one pair shows as
-many kinds as possible. Each find rings both panels green with a tick,
+Desert Caravan and Snowy Village. Each postcard is rich yet bold:
+fifteen big objects in three rows over layered hills and a winding
+path, nothing small competing with them, so the two near-identical
+panels compare at a glance. Click either panel where they differ.
+Every difference is a named trick on a real object — VANISHED,
+APPEARED, RECOLORED, MOVED, RESIZED, TILTED, STRIPED, SPOTTED,
+FLIPPED or NO SHADOW — dealt so one pair shows as many kinds as
+possible. Each find rings both panels green with a tick and a name
+tag naming the trick,
 pops the score, adds 3 seconds and builds a streak multiplier up to
 ×5 (FEVER from a 3-chain). Misses cost 5 seconds and the streak.
 Twelve campaign pairs raise the hunt from 5 to 10 differences with 1–3
